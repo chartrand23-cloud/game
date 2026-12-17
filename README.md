@@ -8,7 +8,7 @@ Open `index.html` in a modern browser. Use **WASD / arrow keys** to fly and **Sp
 
 ## Android APK
 
-The Android app wraps the game in a fullscreen, landscape WebView and works offline. The APK is built automatically on pushes to `main` and can be downloaded from the **Build Android APK** workflow's artifacts.
+The Android app wraps the game in a fullscreen, landscape WebView and works offline. The current debug APK is saved at [`dist/zombie-airlift.apk`](dist/zombie-airlift.apk). The APK is rebuilt automatically on pushes to `main` and is also available from the **Build Android APK** workflow's artifacts.
 
 To build locally, install JDK 17, Gradle 8.9, and Android SDK platform 35/build-tools 35.0.0, then run:
 

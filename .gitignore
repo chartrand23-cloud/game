@@ -6,3 +6,4 @@ build/
 captures/
 *.apk
 *.aab
+!dist/zombie-airlift.apk
