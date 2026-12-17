@@ -50,24 +50,21 @@
   .shop-card span { font-size: 12px; color: #94a3b8; }
   #touch-controls {
     position: fixed; inset: 0; display: none; justify-content: space-between; align-items: flex-end;
-    padding: 14px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: 14px max(16px, env(safe-area-inset-right)) max(150px, calc(env(safe-area-inset-bottom) + 130px)) max(16px, env(safe-area-inset-left));
     pointer-events: none; z-index: 10;
   }
-  #joystick {
-    position: relative; width: 132px; height: 132px; flex: 0 0 132px; border-radius: 50%;
-    background: rgba(30,41,59,0.5); border: 2px solid rgba(255,255,255,0.28);
-    touch-action: none; pointer-events: auto;
+  #direction-pad {
+    display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px);
+    gap: 5px; pointer-events: auto;
   }
-  #joystick::before, #joystick::after { content: ""; position: absolute; background: rgba(255,255,255,0.16); pointer-events: none; }
-  #joystick::before { width: 1px; height: 72%; top: 14%; left: 50%; }
-  #joystick::after { height: 1px; width: 72%; left: 14%; top: 50%; }
-  #stick-knob {
-    position: absolute; width: 54px; height: 54px; left: 37px; top: 37px; border-radius: 50%;
-    background: rgba(148,163,184,0.86); border: 2px solid rgba(255,255,255,0.72);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.4); pointer-events: none;
-  }
+  .direction-btn { width: 48px; height: 48px; padding: 0; border-radius: 12px; color: #fff; font-size: 22px; background: rgba(51,65,85,0.92); touch-action: none; }
+  .direction-btn:active { background: rgba(100,116,139,0.98); }
+  #up-btn { grid-column: 2; grid-row: 1; }
+  #left-btn { grid-column: 1; grid-row: 2; }
+  #down-btn { grid-column: 2; grid-row: 2; }
+  #right-btn { grid-column: 3; grid-row: 2; }
   #action-controls { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
-  .action-btn { width: 72px; height: 58px; border-radius: 16px; padding: 0; color: #fff; font-size: 12px; }
+  .action-btn { width: 72px; height: 48px; border-radius: 14px; padding: 0; color: #fff; font-size: 12px; touch-action: none; }
   #bomb-btn { background: rgba(239,68,68,0.9); }
   #hover-btn { background: rgba(14,165,233,0.9); }
   @media (max-width: 700px) {
@@ -77,9 +74,10 @@
     #mute-btn { padding: 4px 6px !important; font-size: 10px !important; }
   }
   @media (max-height: 420px) {
-    #joystick { width: 108px; height: 108px; flex-basis: 108px; }
-    #stick-knob { left: 25px; top: 25px; }
-    #touch-controls { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    #direction-pad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 42px); gap: 3px; }
+    .direction-btn { width: 42px; height: 42px; }
+    .action-btn { width: 64px; height: 42px; }
+    #touch-controls { padding-bottom: max(125px, calc(env(safe-area-inset-bottom) + 105px)); }
     #hud { top: max(5px, env(safe-area-inset-top)); }
     .panel { padding: 4px 6px; }
   }
@@ -141,8 +139,11 @@
 </div>
 
 <div id="touch-controls">
-  <div id="joystick" aria-label="Flight joystick">
-    <div id="stick-knob"></div>
+  <div id="direction-pad" aria-label="Flight controls">
+    <button id="up-btn" class="direction-btn" aria-label="Fly up">▲</button>
+    <button id="left-btn" class="direction-btn" aria-label="Fly left">◀</button>
+    <button id="down-btn" class="direction-btn" aria-label="Fly down">▼</button>
+    <button id="right-btn" class="direction-btn" aria-label="Fly right">▶</button>
   </div>
   <div id="action-controls">
     <button id="bomb-btn" class="action-btn">BOMB</button>
@@ -191,37 +192,30 @@
   });
   window.addEventListener('keyup', e => keys[e.code] = false);
 
-  let stickX = 0, stickY = 0, stickPointer = null;
-  const joystick = document.getElementById('joystick');
-  const stickKnob = document.getElementById('stick-knob');
-  function resetJoystick() {
-    stickX = 0; stickY = 0; stickPointer = null;
-    stickKnob.style.transform = 'translate(-50%, -50%)';
+  const touchKeys = {};
+  const directionButtons = [
+    ['up-btn', 'ArrowUp'], ['down-btn', 'ArrowDown'],
+    ['left-btn', 'ArrowLeft'], ['right-btn', 'ArrowRight']
+  ];
+  for (const [id, code] of directionButtons) {
+    const button = document.getElementById(id);
+    const release = e => {
+      e.preventDefault();
+      touchKeys[code] = false;
+    };
+    button.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      touchKeys[code] = true;
+      button.setPointerCapture(e.pointerId);
+    });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', () => { touchKeys[code] = false; });
   }
-  joystick.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    stickPointer = e.pointerId;
-    joystick.setPointerCapture(stickPointer);
-    moveJoystick(e);
+  window.addEventListener('blur', () => {
+    for (const code of Object.keys(keys)) keys[code] = false;
+    for (const [, code] of directionButtons) touchKeys[code] = false;
   });
-  joystick.addEventListener('pointermove', e => {
-    if (e.pointerId === stickPointer) moveJoystick(e);
-  });
-  joystick.addEventListener('pointerup', e => {
-    if (e.pointerId === stickPointer) resetJoystick();
-  });
-  joystick.addEventListener('pointercancel', resetJoystick);
-  joystick.addEventListener('lostpointercapture', resetJoystick);
-  function moveJoystick(e) {
-    const rect = joystick.getBoundingClientRect();
-    const range = rect.width * 0.34;
-    const maxOffset = (rect.width - stickKnob.offsetWidth) / 2;
-    const dx = e.clientX - (rect.left + rect.width / 2);
-    const dy = e.clientY - (rect.top + rect.height / 2);
-    stickX = Math.max(-1, Math.min(1, dx / range));
-    stickY = Math.max(-1, Math.min(1, dy / range));
-    stickKnob.style.transform = `translate(-50%, -50%) translate(${stickX * maxOffset}px, ${stickY * maxOffset}px)`;
-  }
   document.getElementById('bomb-btn').addEventListener('pointerdown', e => {
     e.preventDefault();
     if (state === 'playing') dropBomb();
@@ -233,7 +227,7 @@
   let camX = 0, rotorAngle = 0, bombCooldown = 0;
   let hoverEnabled = true, hoverTargetY = 0;
 
-  let heli = { x: BASE_X + 60, y: 200, vx: 0, vy: 0, fuel: 100, maxFuel: 100, hp: 100, onboard: 0, maxCap: 2, tilt: 0 };
+  let heli = { x: BASE_X + 60, y: 200, vx: 0, vy: 0, fuel: 240, maxFuel: 240, hp: 100, onboard: 0, maxCap: 2, tilt: 0 };
   let survivors = [], zombies = [], bombs = [], particles = [], buildings = [];
 
   function updateHoverButton() {
@@ -254,24 +248,32 @@
 
   function initBuildings() {
     buildings = [];
-    for (let x = 420; x < WORLD_W - 100; x += 140 + Math.random()*120) {
-      buildings.push({ x, w: 70 + Math.random()*70, h: 120 + Math.random()*210, hue: 220 + Math.random()*25 });
+    for (let x = 420; x < WORLD_W - 100; x += 220 + Math.random()*90) {
+      buildings.push({ x, w: 130 + Math.random()*40, h: 110 + Math.random()*190, hue: 220 + Math.random()*25 });
     }
+  }
+
+  function randomOpenGroundX(min, max) {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const x = min + Math.random() * (max - min);
+      if (!buildings.some(b => x > b.x - 36 && x < b.x + b.w + 22)) return x;
+    }
+    return min;
   }
 
   function spawnWave() {
     const sCount = 5 + wave * 2;
     const zCount = 8 + wave * 4;
     for (let i = 0; i < sCount; i++) {
-      survivors.push({ x: 520 + Math.random() * (WORLD_W - 650), wavePhase: Math.random()*6 });
+      survivors.push({ x: randomOpenGroundX(520, WORLD_W - 130), wavePhase: Math.random()*6 });
     }
     for (let i = 0; i < zCount; i++) {
-      zombies.push({ x: 520 + Math.random() * (WORLD_W - 620), vx: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random()*25 + wave*3), hp: 1 });
+      zombies.push({ x: randomOpenGroundX(520, WORLD_W - 100), vx: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random()*25 + wave*3), hp: 1 });
     }
   }
 
   function applyUpgrades() {
-    heli.maxFuel = Math.round(100 * Math.pow(1.35, upgrades.fuel - 1));
+    heli.maxFuel = Math.round(240 * Math.pow(1.35, upgrades.fuel - 1));
     heli.maxCap = 1 + upgrades.cap;
   }
 
@@ -370,16 +372,17 @@
 
     const accel = 260 + (upgrades.eng - 1) * 55;
     const horizontalInput = Math.max(-1, Math.min(1,
-      stickX + (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0)));
+      ((keys['ArrowRight'] || keys['KeyD'] || touchKeys['ArrowRight']) ? 1 : 0) - ((keys['ArrowLeft'] || keys['KeyA'] || touchKeys['ArrowLeft']) ? 1 : 0)));
     const verticalInput = Math.max(-1, Math.min(1,
-      stickY + (keys['ArrowDown'] || keys['KeyS'] ? 1 : 0) - (keys['ArrowUp'] || keys['KeyW'] ? 1 : 0)));
+      ((keys['ArrowDown'] || keys['KeyS'] || touchKeys['ArrowDown']) ? 1 : 0) - ((keys['ArrowUp'] || keys['KeyW'] || touchKeys['ArrowUp']) ? 1 : 0)));
     const thrusting = Math.abs(horizontalInput) > 0.08 || Math.abs(verticalInput) > 0.08;
     heli.vx += horizontalInput * accel * dt;
     heli.vx *= Math.pow(0.28, dt);
 
     if (heli.fuel > 0 && hoverEnabled) {
       if (Math.abs(verticalInput) > 0.08) {
-        hoverTargetY = Math.max(50, Math.min(GROUND_Y() - 50, hoverTargetY + verticalInput * 150 * dt));
+        const landingY = GROUND_Y() - (buildings.find(b => heli.x > b.x + 36 && heli.x < b.x + b.w - 36)?.h || 0) - 20;
+        hoverTargetY = Math.max(36, Math.min(landingY, hoverTargetY + verticalInput * 150 * dt));
       }
       const desiredVy = Math.max(-100, Math.min(100, (hoverTargetY - heli.y) * 3));
       heli.vy += (desiredVy - heli.vy) * Math.min(1, dt * 6);
@@ -390,13 +393,18 @@
     }
 
     if (heli.fuel > 0) {
-      heli.fuel = Math.max(0, heli.fuel - (hoverEnabled ? (thrusting ? 6.5 : 3.8) : (thrusting ? 6.5 : 2.6)) * dt);
+      heli.fuel = Math.max(0, heli.fuel - (hoverEnabled ? (thrusting ? 0.8 : 0.35) : (thrusting ? 0.7 : 0.2)) * dt);
     } else {
       heli.vy += 260 * dt;
     }
 
+    const previousX = heli.x, previousY = heli.y;
     heli.x += heli.vx * dt;
     heli.y += heli.vy * dt;
+    if (hoverEnabled && Math.abs(hoverTargetY - heli.y) < 1.5 && Math.abs(heli.vy) < 12) {
+      heli.y = hoverTargetY;
+      heli.vy = 0;
+    }
     heli.tilt = Math.max(-0.35, Math.min(0.35, heli.vx / 480));
 
     if (heli.x < 40) { heli.x = 40; heli.vx = 0; }
@@ -404,8 +412,29 @@
     if (heli.y < 36) { heli.y = 36; heli.vy = 0; }
 
     const gy = GROUND_Y();
-    if (heli.y > gy - 20) {
-      if (heli.vy > 210) heli.hp = Math.max(0, heli.hp - 18);
+    for (const b of buildings) {
+      const roofY = gy - b.h;
+      const landingX = heli.x > b.x + 36 && heli.x < b.x + b.w - 36;
+      if (heli.vy > 0 && previousY + 20 <= roofY && heli.y + 20 >= roofY && landingX) {
+        if (heli.vy > 340) heli.hp = Math.max(0, heli.hp - 8);
+        heli.y = roofY - 20;
+        heli.vy = 0;
+        heli.vx *= 0.85;
+        if (hoverEnabled) hoverTargetY = heli.y;
+      }
+      const overlapsWall = heli.y + 16 > roofY && heli.y - 16 < gy;
+      if (overlapsWall && heli.x + 22 > b.x && heli.x - 36 < b.x + b.w) {
+        if (previousX + 22 <= b.x && heli.x + 22 > b.x) {
+          heli.x = b.x - 22;
+          heli.vx = 0;
+        } else if (previousX - 36 >= b.x + b.w && heli.x - 36 < b.x + b.w) {
+          heli.x = b.x + b.w + 36;
+          heli.vx = 0;
+        }
+      }
+    }
+    if (heli.y >= gy - 20) {
+      if (heli.vy > 340 || Math.abs(heli.vx) > 360) heli.hp = Math.max(0, heli.hp - 8);
       heli.y = gy - 20; heli.vy = 0; heli.vx *= 0.85;
       const onBase = heli.x > BASE_X - 20 && heli.x < BASE_X + BASE_W + 20;
       if (onBase) openShop();
@@ -437,8 +466,9 @@
       const b = bombs[i];
       b.vy += 420 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt;
-      if (b.y >= gy - 4) {
-        explode(b.x, gy - 6);
+      const bombRoof = buildings.find(building => b.x >= building.x && b.x <= building.x + building.w && b.y >= gy - building.h - 4);
+      if (bombRoof || b.y >= gy - 4) {
+        explode(b.x, bombRoof ? gy - bombRoof.h - 4 : gy - 6);
         bombs.splice(i, 1);
       }
     }
@@ -478,13 +508,15 @@
 
     const gy = GROUND_Y();
 
-    // Parallax buildings
+    // Buildings
     ctx.save();
     for (const b of buildings) {
-      const sx = b.x - camX * 0.7;
+      const sx = b.x - camX;
       if (sx + b.w < 0 || sx > W) continue;
       ctx.fillStyle = `hsl(${b.hue}, 22%, 14%)`;
       ctx.fillRect(sx, gy - b.h, b.w, b.h);
+      ctx.fillStyle = `hsl(${b.hue}, 24%, 25%)`;
+      ctx.fillRect(sx, gy - b.h, b.w, 4);
       ctx.fillStyle = 'rgba(250,204,21,0.16)';
       for (let wx = sx + 10; wx < sx + b.w - 14; wx += 18) {
         for (let wy = gy - b.h + 14; wy < gy - 16; wy += 24) {
