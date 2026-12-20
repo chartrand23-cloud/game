@@ -1,616 +1,444 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Zombie Airlift</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Zombie Airlift 3D</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0f111a; font-family: 'Segoe UI', system-ui, sans-serif; color: #f1f5f9; }
-  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
-  #hud {
-    position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
-    display: flex; justify-content: space-between; align-items: flex-start;
-    pointer-events: none; gap: 10px; flex-wrap: wrap;
+  * { box-sizing: border-box; }
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#101923; color:#f8fafc; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; touch-action:none; }
+  canvas { position:fixed; inset:0; display:block; width:100%; height:100%; }
+  #hud { position:fixed; inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) auto max(10px,env(safe-area-inset-left)); display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }
+  .group { display:flex; flex-wrap:wrap; gap:7px; }
+  .panel { padding:8px 11px; border:1px solid #ffffff24; border-radius:11px; background:#101923d9; box-shadow:0 6px 24px #0005; backdrop-filter:blur(8px); font-size:12px; }
+  .stat { min-width:105px; }
+  .stat-label { display:flex; justify-content:space-between; gap:10px; color:#cbd5e1; font-size:10px; font-weight:800; letter-spacing:.09em; }
+  .bar { width:112px; height:7px; margin-top:5px; overflow:hidden; border-radius:8px; background:#334155; }
+  .fill { height:100%; width:100%; transition:width .12s linear; }
+  #fuel-fill { background:linear-gradient(90deg,#ef4444,#f59e0b,#84cc16); }
+  #hull-fill { background:linear-gradient(90deg,#ef4444,#38bdf8); }
+  .metric { white-space:nowrap; color:#cbd5e1; }
+  .metric b { color:#fff; font-size:14px; margin-left:3px; }
+  #hint { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); padding:7px 12px; border-radius:20px; color:#cbd5e1; background:#101923b8; font-size:11px; text-align:center; pointer-events:none; }
+  .overlay { position:fixed; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(120deg,#06111cbb,#111827db); }
+  .card { width:min(580px,100%); max-height:90dvh; overflow:auto; padding:clamp(20px,5vw,36px); border:1px solid #ffffff24; border-radius:20px; background:linear-gradient(145deg,#172635f5,#101923f5); box-shadow:0 24px 80px #0009; text-align:center; }
+  h1 { margin:0 0 8px; color:#facc15; font-size:clamp(28px,6vw,48px); line-height:1; letter-spacing:.05em; text-shadow:0 5px 25px #f59e0b44; }
+  h2 { margin:0; color:#facc15; font-size:26px; }
+  p { color:#cbd5e1; line-height:1.55; }
+  .eyebrow { margin:0 0 8px; color:#38bdf8; font-size:11px; font-weight:900; letter-spacing:.18em; }
+  button { border:0; border-radius:10px; padding:12px 19px; color:#111827; background:#facc15; font:800 14px system-ui,sans-serif; cursor:pointer; touch-action:manipulation; }
+  button:active { transform:scale(.97); }
+  button:disabled { color:#94a3b8; background:#334155; cursor:not-allowed; }
+  .primary { margin-top:12px; min-width:200px; }
+  .small { padding:7px 10px; font-size:11px; }
+  #shop-modal { display:none; }
+  .shop-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:18px 0 6px; text-align:left; }
+  .shop-item { padding:12px; border:1px solid #ffffff1a; border-radius:12px; background:#ffffff08; }
+  .shop-item h3 { margin:0 0 4px; font-size:14px; }
+  .shop-item p { min-height:34px; margin:0 0 8px; font-size:11px; }
+  .shop-item button { width:100%; padding:9px 5px; font-size:11px; }
+  #touch-controls { position:fixed; inset:auto 12px max(16px,env(safe-area-inset-bottom)) 12px; z-index:3; display:none; justify-content:space-between; align-items:flex-end; pointer-events:none; }
+  .dpad { display:grid; grid-template:repeat(2,48px)/repeat(3,48px); gap:4px; pointer-events:auto; }
+  .touch-btn { width:48px; height:48px; padding:0; border:1px solid #ffffff25; border-radius:14px; color:white; background:#172635df; font-size:18px; touch-action:none; }
+  #up-btn { grid-area:1/2; } #left-btn { grid-area:2/1; } #down-btn { grid-area:2/2; } #right-btn { grid-area:2/3; }
+  .actions { display:flex; flex-direction:column; gap:8px; pointer-events:auto; }
+  .action-btn { width:72px; height:46px; padding:0 5px; color:white; font-size:11px; }
+  #bomb-btn { background:#dc3d38e8; } #hover-btn { background:#087e9be8; }
+  @media (hover:none) and (pointer:coarse) { #touch-controls { display:flex; } #hint { bottom:125px; } }
+  @media (max-width:620px) {
+    #hud { gap:4px; } .group { gap:4px; } .panel { padding:6px 8px; font-size:10px; }
+    .stat { min-width:78px; } .bar { width:75px; } .metric b { font-size:12px; }
   }
-  .panel {
-    background: rgba(15, 17, 26, 0.78);
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 10px; padding: 8px 12px;
-    backdrop-filter: blur(6px); font-size: 13px;
-    display: flex; gap: 14px; align-items: center;
-  }
-  .bar-wrap { width: 110px; height: 10px; background: #1e293b; border-radius: 5px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
-  .bar-fill { height: 100%; transition: width 0.08s linear; }
-  #fuel-fill { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); }
-  #hp-fill { background: #38bdf8; }
-  #overlay, #shop-modal {
-    position: fixed; inset: 0; min-height: 100vh; min-height: 100dvh; overflow-y: auto; background: rgba(10,12,20,0.82);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 16px; text-align: center; padding: 20px; z-index: 20;
-  }
-  #shop-modal { display: none; }
-  h1 { font-size: clamp(28px, 5vw, 48px); letter-spacing: 2px; color: #facc15; text-shadow: 0 4px 20px rgba(250,204,21,0.35); }
-  h2 { font-size: 26px; color: #facc15; }
-  p { max-width: 520px; color: #cbd5e1; line-height: 1.5; font-size: 15px; }
-  button {
-    pointer-events: auto; cursor: pointer;
-    background: #facc15; color: #0f172a; font-weight: 700; font-size: 15px;
-    border: none; border-radius: 8px; padding: 10px 22px;
-    transition: transform 0.1s, background 0.15s;
-  }
-  button:hover { background: #fde047; transform: translateY(-1px); }
-  button:disabled { background: #334155; color: #64748b; cursor: not-allowed; transform: none; }
-  .shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; width: 100%; max-width: 640px; }
-  .shop-card {
-    background: #1e293b; border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; text-align: left;
-  }
-  .shop-card h3 { font-size: 15px; color: #f8fafc; }
-  .shop-card span { font-size: 12px; color: #94a3b8; }
-  #touch-controls {
-    position: fixed; inset: 0; display: none; justify-content: space-between; align-items: flex-end;
-    padding: 14px max(16px, env(safe-area-inset-right)) max(150px, calc(env(safe-area-inset-bottom) + 130px)) max(16px, env(safe-area-inset-left));
-    pointer-events: none; z-index: 10;
-  }
-  #direction-pad {
-    display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px);
-    gap: 5px; pointer-events: auto;
-  }
-  .direction-btn { width: 48px; height: 48px; padding: 0; border-radius: 12px; color: #fff; font-size: 22px; background: rgba(51,65,85,0.92); touch-action: none; }
-  .direction-btn:active { background: rgba(100,116,139,0.98); }
-  #up-btn { grid-column: 2; grid-row: 1; }
-  #left-btn { grid-column: 1; grid-row: 2; }
-  #down-btn { grid-column: 2; grid-row: 2; }
-  #right-btn { grid-column: 3; grid-row: 2; }
-  #action-controls { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
-  .action-btn { width: 72px; height: 48px; border-radius: 14px; padding: 0; color: #fff; font-size: 12px; touch-action: none; }
-  #bomb-btn { background: rgba(239,68,68,0.9); }
-  #hover-btn { background: rgba(14,165,233,0.9); }
-  @media (max-width: 700px) {
-    #hud { gap: 5px; }
-    .panel { gap: 7px; padding: 6px 8px; font-size: 11px; }
-    .bar-wrap { width: clamp(34px, 10vw, 76px); }
-    #mute-btn { padding: 4px 6px !important; font-size: 10px !important; }
-  }
-  @media (max-height: 420px) {
-    #direction-pad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 42px); gap: 3px; }
-    .direction-btn { width: 42px; height: 42px; }
-    .action-btn { width: 64px; height: 42px; }
-    #touch-controls { padding-bottom: max(125px, calc(env(safe-area-inset-bottom) + 105px)); }
-    #hud { top: max(5px, env(safe-area-inset-top)); }
-    .panel { padding: 4px 6px; }
-  }
-  @media (hover: none) and (pointer: coarse) {
-    #touch-controls { display: flex; }
+  @media (max-height:430px) {
+    #hud { inset:5px 7px auto; } .panel { padding:4px 7px; } .stat-label { font-size:9px; }
+    .bar { height:5px; margin-top:3px; } #touch-controls { bottom:8px; } .dpad { grid-template:repeat(2,40px)/repeat(3,40px); }
+    .touch-btn { width:40px; height:40px; } .action-btn { height:40px; } #hint { bottom:8px; }
   }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-
+<canvas id="scene" aria-label="3D helicopter rescue game"></canvas>
 <div id="hud">
-  <div class="panel">
-    <div>FUEL <div class="bar-wrap"><div id="fuel-fill" class="bar-fill" style="width:100%"></div></div></div>
-    <div>HULL <div class="bar-wrap"><div id="hp-fill" class="bar-fill" style="width:100%"></div></div></div>
-    <div>ONBOARD: <strong id="onboard">0/2</strong></div>
+  <div class="group panel">
+    <div class="stat"><div class="stat-label"><span>FUEL</span><strong id="fuel-text">100%</strong></div><div class="bar"><div id="fuel-fill" class="fill"></div></div></div>
+    <div class="stat"><div class="stat-label"><span>HULL</span><strong id="hull-text">100%</strong></div><div class="bar"><div id="hull-fill" class="fill"></div></div></div>
   </div>
-  <div class="panel">
-    <div>RESCUED: <strong id="rescued">0</strong></div>
-    <div>CREDITS: <strong id="credits" style="color:#facc15">0</strong></div>
-    <div>WAVE: <strong id="wave">1</strong></div>
-    <button id="mute-btn" style="padding:4px 10px;font-size:12px;">SFX: ON</button>
+  <div class="group panel">
+    <div class="metric">RESCUED <b id="rescued">0</b></div>
+    <div class="metric">ONBOARD <b id="onboard">0/2</b></div>
+    <div class="metric">CREDITS <b id="credits" style="color:#facc15">0</b></div>
+    <div class="metric">WAVE <b id="wave">1</b></div>
   </div>
 </div>
-
-<div id="overlay">
-  <h1>ZOMBIE AIRLIFT</h1>
-  <p>Fly across the city, drop bombs on zombies, pick up stranded survivors by hovering near them, and fly them back to the Base Helipad before you run out of fuel! Use rescued survivor credits to upgrade your chopper.</p>
-  <p style="font-size:13px;color:#94a3b8;">Controls: <strong>WASD / Arrow Keys</strong> to fly &bull; <strong>H</strong> to toggle altitude hold &bull; <strong>Space</strong> to drop bombs. Turn altitude hold off to land and refuel.</p>
-  <button id="start-btn">LAUNCH CHOPPER</button>
-</div>
-
-<div id="shop-modal">
-  <h2>BASE HANGAR &bull; REFUELED</h2>
-  <p>Credits available: <strong id="shop-credits" style="color:#facc15">0</strong></p>
-  <div class="shop-grid">
-    <div class="shop-card">
-      <h3>Fuel Tank (<span id="lvl-fuel">1</span>)</h3>
-      <span>Increases max fuel capacity by +35%.</span>
-      <button id="buy-fuel">Upgrade (2)</button>
-    </div>
-    <div class="shop-card">
-      <h3>Seats / Capacity (<span id="lvl-cap">1</span>)</h3>
-      <span>Carry +1 more survivor per trip.</span>
-      <button id="buy-cap">Upgrade (3)</button>
-    </div>
-    <div class="shop-card">
-      <h3>Engine Thrust (<span id="lvl-eng">1</span>)</h3>
-      <span>Faster flight &amp; better lift.</span>
-      <button id="buy-eng">Upgrade (2)</button>
-    </div>
-    <div class="shop-card">
-      <h3>Bomb Bay (<span id="lvl-bomb">1</span>)</h3>
-      <span>Bigger blast radius &amp; faster reload.</span>
-      <button id="buy-bomb">Upgrade (3)</button>
-    </div>
-  </div>
-  <button id="resume-btn" style="margin-top:8px;">TAKE OFF</button>
-</div>
-
+<div id="hint">A / D strafe · W / S climb · SPACE rescue flare · H altitude hold</div>
 <div id="touch-controls">
-  <div id="direction-pad" aria-label="Flight controls">
-    <button id="up-btn" class="direction-btn" aria-label="Fly up">▲</button>
-    <button id="left-btn" class="direction-btn" aria-label="Fly left">◀</button>
-    <button id="down-btn" class="direction-btn" aria-label="Fly down">▼</button>
-    <button id="right-btn" class="direction-btn" aria-label="Fly right">▶</button>
+  <div class="dpad" aria-label="Flight controls">
+    <button class="touch-btn" id="up-btn" aria-label="Climb">▲</button>
+    <button class="touch-btn" id="left-btn" aria-label="Strafe left">◀</button>
+    <button class="touch-btn" id="down-btn" aria-label="Descend">▼</button>
+    <button class="touch-btn" id="right-btn" aria-label="Strafe right">▶</button>
   </div>
-  <div id="action-controls">
-    <button id="bomb-btn" class="action-btn">BOMB</button>
-    <button id="hover-btn" class="action-btn" aria-pressed="true">HOVER: ON</button>
-  </div>
+  <div class="actions"><button class="action-btn" id="bomb-btn">FLARE</button><button class="action-btn" id="hover-btn" aria-pressed="true">HOLD: ON</button></div>
 </div>
-
+<section class="overlay" id="overlay">
+  <div class="card">
+    <p class="eyebrow">A LOW-ALTITUDE RESCUE SIM</p>
+    <h1>ZOMBIE<br>AIRLIFT</h1>
+    <p>Fly a rescue helicopter through a 3D city at dusk. Search the streets for survivors, descend carefully to pick them up, and bring them back to the lit helipad. Use rescue flares to scatter the infected.</p>
+    <p style="font-size:12px">Keyboard: A/D or ←/→ to strafe · W/S or ↑/↓ to climb and descend · Space to drop a flare · H to toggle altitude hold<br>Touch: use the flight pad and FLARE button.</p>
+    <button class="primary" id="start-btn">START RESCUE</button>
+  </div>
+</section>
+<section class="overlay" id="shop-modal">
+  <div class="card">
+    <p class="eyebrow">FORWARD OPERATING BASE</p><h2>HELI REARMED</h2>
+    <p>Survivor credits: <strong id="shop-credits" style="color:#facc15">0</strong><br><span id="shop-message">Refueled, repaired and ready to fly.</span></p>
+    <div class="shop-grid">
+      <div class="shop-item"><h3>Fuel cells · Lv <span id="lvl-fuel">1</span></h3><p>Extend flight time before returning to base.</p><button id="buy-fuel">Upgrade</button></div>
+      <div class="shop-item"><h3>Rescue seats · Lv <span id="lvl-cap">1</span></h3><p>Carry one additional survivor per trip.</p><button id="buy-cap">Upgrade</button></div>
+      <div class="shop-item"><h3>Engine · Lv <span id="lvl-eng">1</span></h3><p>Improve strafe speed and control response.</p><button id="buy-eng">Upgrade</button></div>
+      <div class="shop-item"><h3>Flares · Lv <span id="lvl-bomb">1</span></h3><p>Increase flare radius and shorten reload.</p><button id="buy-bomb">Upgrade</button></div>
+    </div>
+    <button class="primary" id="resume-btn">LIFT OFF</button>
+  </div>
+</section>
 <script>
 (() => {
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  let W = canvas.clientWidth, H = canvas.clientHeight;
-  const resize = () => { W = canvas.width = canvas.clientWidth; H = canvas.height = canvas.clientHeight; };
-  window.addEventListener('resize', resize);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-  resize();
-
-  const WORLD_W = 4200;
-  const GROUND_Y = () => H - 70;
-  const BASE_X = 160;
-  const BASE_W = 190;
-
-  let audioCtx = null, muted = false;
-  function beep(freq, dur, type='square', vol=0.05) {
-    if (muted) return;
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  'use strict';
+  const canvas = document.getElementById('scene');
+  const gl = canvas.getContext('webgl', { alpha:false, antialias:true, powerPreference:'high-performance' });
+  if (!gl) {
+    document.getElementById('overlay').innerHTML = '<div class="card"><h1>3D GRAPHICS UNAVAILABLE</h1><p>This browser has WebGL disabled. Enable hardware acceleration or try a browser that supports WebGL.</p></div>';
+    return;
   }
-
-  document.getElementById('mute-btn').onclick = (e) => {
-    muted = !muted; e.target.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+  const vertexSource = `
+    attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
+    uniform mat4 uViewProjection; uniform vec3 uCamera;
+    varying vec3 vNormal; varying vec3 vColor; varying float vDistance;
+    void main() { vec4 world = vec4(aPosition,1.0); gl_Position = uViewProjection * world;
+      vNormal = aNormal; vColor = aColor; vDistance = distance(aPosition,uCamera); }
+  `;
+  const fragmentSource = `
+    precision mediump float; varying vec3 vNormal; varying vec3 vColor; varying float vDistance;
+    void main() { vec3 light = normalize(vec3(-0.45,0.82,-0.36));
+      float diffuse = max(dot(normalize(vNormal),light),0.0);
+      float shade = 0.42 + diffuse * 0.72;
+      vec3 lit = vColor * shade;
+      float fog = smoothstep(75.0,155.0,vDistance);
+      gl_FragColor = vec4(mix(lit,vec3(0.13,0.19,0.25),fog),1.0); }
+  `;
+  function shader(type, source) {
+    const item = gl.createShader(type);
+    gl.shaderSource(item, source); gl.compileShader(item);
+    if (!gl.getShaderParameter(item, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(item));
+    return item;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const locations = {
+    position:gl.getAttribLocation(program,'aPosition'), normal:gl.getAttribLocation(program,'aNormal'),
+    color:gl.getAttribLocation(program,'aColor'), vp:gl.getUniformLocation(program,'uViewProjection'),
+    camera:gl.getUniformLocation(program,'uCamera')
   };
-
-  const keys = {};
-  window.addEventListener('keydown', e => {
-    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
-    keys[e.code] = true;
-    if (e.code === 'Space' && state === 'playing') dropBomb();
-    if (e.code === 'KeyH' && !e.repeat && state === 'playing') toggleHover();
-  });
-  window.addEventListener('keyup', e => keys[e.code] = false);
-
-  const touchKeys = {};
-  const directionButtons = [
-    ['up-btn', 'ArrowUp'], ['down-btn', 'ArrowDown'],
-    ['left-btn', 'ArrowLeft'], ['right-btn', 'ArrowRight']
-  ];
-  for (const [id, code] of directionButtons) {
-    const button = document.getElementById(id);
-    const release = e => {
-      e.preventDefault();
-      touchKeys[code] = false;
-    };
-    button.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      touchKeys[code] = true;
-      button.setPointerCapture(e.pointerId);
-    });
-    button.addEventListener('pointerup', release);
-    button.addEventListener('pointercancel', release);
-    button.addEventListener('lostpointercapture', () => { touchKeys[code] = false; });
+  const worldBuffer = gl.createBuffer(), dynamicBuffer = gl.createBuffer();
+  const FLOATS_PER_VERTEX = 9;
+  let worldVertices = [], worldCount = 0;
+  const rgb = hex => [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255];
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const unit = v => { const n=Math.hypot(v[0],v[1],v[2])||1; return [v[0]/n,v[1]/n,v[2]/n]; };
+  function triangle(out,a,b,c,color) {
+    const n=unit(cross(sub(b,a),sub(c,a))), col=rgb(color);
+    for (const p of [a,b,c]) out.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2]);
   }
-  window.addEventListener('blur', () => {
-    for (const code of Object.keys(keys)) keys[code] = false;
-    for (const [, code] of directionButtons) touchKeys[code] = false;
-  });
-  document.getElementById('bomb-btn').addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (state === 'playing') dropBomb();
-  });
-
-  let state = 'menu';
-  let upgrades = { fuel: 1, cap: 1, eng: 1, bomb: 1 };
-  let credits = 0, rescuedTotal = 0, wave = 1;
-  let camX = 0, rotorAngle = 0, bombCooldown = 0;
-  let hoverEnabled = true, hoverTargetY = 0;
-
-  let heli = { x: BASE_X + 60, y: 200, vx: 0, vy: 0, fuel: 240, maxFuel: 240, hp: 100, onboard: 0, maxCap: 2, tilt: 0 };
-  let survivors = [], zombies = [], bombs = [], particles = [], buildings = [];
-
-  function updateHoverButton() {
-    const button = document.getElementById('hover-btn');
-    button.textContent = hoverEnabled ? 'HOVER: ON' : 'HOVER: OFF';
-    button.setAttribute('aria-pressed', String(hoverEnabled));
+  function quad(out,a,b,c,d,color) { triangle(out,a,b,c,color); triangle(out,a,c,d,color); }
+  function cube(out,x,y,z,sx,sy,sz,color) {
+    const x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2;
+    quad(out,[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],color);
+    quad(out,[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],color);
+    quad(out,[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],color);
+    quad(out,[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],color);
+    quad(out,[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],color);
+    quad(out,[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],color);
   }
-
-  function toggleHover() {
-    hoverEnabled = !hoverEnabled;
-    if (hoverEnabled) hoverTargetY = heli.y;
-    updateHoverButton();
-  }
-
-  document.getElementById('hover-btn').addEventListener('click', () => {
-    if (state === 'playing') toggleHover();
-  });
-
-  function initBuildings() {
-    buildings = [];
-    for (let x = 420; x < WORLD_W - 100; x += 220 + Math.random()*90) {
-      buildings.push({ x, w: 130 + Math.random()*40, h: 110 + Math.random()*190, hue: 220 + Math.random()*25 });
+  function sphere(out,x,y,z,sx,sy,sz,color,rings=7,slices=10) {
+    for(let r=0;r<rings;r++) for(let s=0;s<slices;s++) {
+      const p=(u,v)=>[x+sx*Math.sin(u)*Math.cos(v),y+sy*Math.cos(u),z+sz*Math.sin(u)*Math.sin(v)];
+      const a=p(Math.PI*r/rings,Math.PI*2*s/slices), b=p(Math.PI*(r+1)/rings,Math.PI*2*s/slices);
+      const c=p(Math.PI*(r+1)/rings,Math.PI*2*(s+1)/slices), d=p(Math.PI*r/rings,Math.PI*2*(s+1)/slices);
+      triangle(out,a,b,c,color); triangle(out,a,c,d,color);
     }
   }
-
-  function randomOpenGroundX(min, max) {
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const x = min + Math.random() * (max - min);
-      if (!buildings.some(b => x > b.x - 36 && x < b.x + b.w + 22)) return x;
-    }
-    return min;
+  function upload(buffer,data,usage) {
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),usage);
+    const stride=FLOATS_PER_VERTEX*4;
+    gl.enableVertexAttribArray(locations.position); gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,stride,0);
+    gl.enableVertexAttribArray(locations.normal); gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,stride,12);
+    gl.enableVertexAttribArray(locations.color); gl.vertexAttribPointer(locations.color,3,gl.FLOAT,false,stride,24);
+  }
+  function draw(data,buffer,usage) {
+    if(!data.length) return;
+    upload(buffer,data,usage); gl.drawArrays(gl.TRIANGLES,0,data.length/FLOATS_PER_VERTEX);
+  }
+  function perspective(fov,aspect,near,far) {
+    const f=1/Math.tan(fov/2),nf=1/(near-far);
+    return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
+  }
+  function lookAt(eye,target) {
+    const z=unit(sub(eye,target)), x=unit(cross([0,1,0],z)), y=cross(z,x);
+    return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+      -dot(x,eye),-dot(y,eye),-dot(z,eye),1];
+  }
+  function dot(a,b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+  function multiply(a,b) {
+    const o=new Array(16);
+    for(let c=0;c<4;c++) for(let r=0;r<4;r++)
+      o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];
+    return o;
   }
 
+  const el=id=>document.getElementById(id);
+  const WORLD_MIN=-250,WORLD_MAX=250,BASE_X=-205,BASE_Z=10;
+  let state='menu',last=performance.now(),camera=[0,0,0],buildings=[],survivors=[],zombies=[],bombs=[],effects=[];
+  let score=0,credits=0,wave=1,hover=true,hoverTarget=9,bombTimer=0,rotor=0;
+  let levels={fuel:1,cap:1,eng:1,bomb:1};
+  let heli={x:BASE_X,y:9,z:BASE_Z,vx:0,vy:0,fuel:100,maxFuel:100,hp:100,onboard:0,tilt:0};
+  const keys=Object.create(null),touch=Object.create(null);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function addBuildingMesh(out,b) {
+    cube(out,b.x,b.h/2,b.z,b.w,b.h,b.d,b.color);
+    cube(out,b.x,b.h+0.12,b.z,b.w+0.45,0.24,b.d+0.45,'#52616a');
+    const rows=Math.floor(b.h/3.5);
+    for(let row=1;row<rows;row++) for(let col=-1;col<=1;col++) {
+      const wx=b.x+col*b.w*.27;
+      cube(out,wx,row*3.5,b.z+b.d/2+0.025,b.w*.11,.9,.06,(row+col)%3===0?'#34404a':'#d6a86a');
+    }
+    for(let row=1;row<rows;row+=2) cube(out,b.x+b.w*.31,row*3.5,b.z-b.d/2-.025,b.w*.09,.75,.06,'#d7b474');
+  }
+  function buildWorld() {
+    worldVertices=[]; buildings=[];
+    cube(worldVertices,0,-.55,24,570,1,150,'#283438');
+    cube(worldVertices,0,-.03,9,560,.08,12,'#454a47');
+    for(let x=-270;x<=270;x+=22) {
+      cube(worldVertices,x,.025,9,.35,.035,.28,'#d8c99a');
+      cube(worldVertices,x,-.01,2,.08,.04,1.2,'#777a71');
+    }
+    for(let side of [-1,1]) for(let x=-245;x<=245;x+=19+Math.random()*9) {
+      if(Math.abs(x-BASE_X)<29) continue;
+      const b={x,z:side*(20+Math.random()*25),w:9+Math.random()*8,d:9+Math.random()*10,h:8+Math.random()*27,
+        color:['#39434a','#454346','#36434a','#4a4540'][Math.floor(Math.random()*4)]};
+      buildings.push(b); addBuildingMesh(worldVertices,b);
+      if(Math.random()<.58) {
+        const tx=x+(Math.random()-.5)*8,tz=side*(11+Math.random()*5);
+        cube(worldVertices,tx,1.8,tz,.5,3.6,.5,'#625744');
+        sphere(worldVertices,tx,4.7,tz,2.1,2.7,2.1,'#344c41',6,8);
+      }
+    }
+    for(let x=BASE_X-11;x<=BASE_X+11;x+=4) cube(worldVertices,x,.09,BASE_Z,.12,.08,13,'#e6b832');
+    cube(worldVertices,BASE_X,.18,BASE_Z,17,.22,17,'#3f514f');
+    cube(worldVertices,BASE_X,.32,BASE_Z,14,.12,14,'#738078');
+    cube(worldVertices,BASE_X,.41,BASE_Z,10,.08,10,'#202d32');
+    for(let x=-250;x<=250;x+=18) {
+      cube(worldVertices,x,.06,-2,.7,.05,.4,'#aaa38b');
+      cube(worldVertices,x,.06,20,.7,.05,.4,'#aaa38b');
+    }
+    worldCount=worldVertices.length/FLOATS_PER_VERTEX;
+    gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(worldVertices),gl.STATIC_DRAW);
+  }
   function spawnWave() {
-    const sCount = 5 + wave * 2;
-    const zCount = 8 + wave * 4;
-    for (let i = 0; i < sCount; i++) {
-      survivors.push({ x: randomOpenGroundX(520, WORLD_W - 130), wavePhase: Math.random()*6 });
-    }
-    for (let i = 0; i < zCount; i++) {
-      zombies.push({ x: randomOpenGroundX(520, WORLD_W - 100), vx: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random()*25 + wave*3), hp: 1 });
-    }
+    survivors=[]; zombies=[];
+    const count=Math.min(5+wave,11);
+    for(let i=0;i<count;i++) survivors.push({x:-155+i*(330/(count-1)),z:9+(Math.random()-.5)*3,phase:Math.random()*6});
+    for(let i=0;i<8+wave*2;i++) zombies.push({x:-175+Math.random()*400,z:9+(Math.random()-.5)*3,vx:(Math.random()<.5?-1:1)*(1.3+Math.random()*1.3+wave*.08),hp:1});
   }
-
-  function applyUpgrades() {
-    heli.maxFuel = Math.round(240 * Math.pow(1.35, upgrades.fuel - 1));
-    heli.maxCap = 1 + upgrades.cap;
+  function freshGame() {
+    score=0;credits=0;wave=1;levels={fuel:1,cap:1,eng:1,bomb:1};
+    heli={x:BASE_X,y:9,z:BASE_Z,vx:0,vy:0,fuel:100,maxFuel:100,hp:100,onboard:0,tilt:0};
+    hover=true;hoverTarget=9;bombs=[];effects=[];spawnWave();refreshHUD();
+    el('overlay').style.display='none';el('shop-modal').style.display='none';state='playing';
   }
-
-  function startGame() {
-    upgrades = { fuel: 1, cap: 1, eng: 1, bomb: 1 };
-    credits = 0; rescuedTotal = 0; wave = 1;
-    survivors = []; zombies = []; bombs = []; particles = [];
-    initBuildings(); spawnWave(); applyUpgrades();
-    heli = { x: BASE_X + 60, y: GROUND_Y() - 28, vx: 0, vy: 0, fuel: heli.maxFuel, maxFuel: heli.maxFuel, hp: 100, onboard: 0, maxCap: heli.maxCap, tilt: 0 };
-    hoverEnabled = true;
-    hoverTargetY = heli.y;
-    updateHoverButton();
-    state = 'playing';
-    document.getElementById('overlay').style.display = 'none';
-    document.getElementById('shop-modal').style.display = 'none';
-  }
-
-  function dropBomb() {
-    if (bombCooldown > 0) return;
-    bombCooldown = Math.max(0.18, 0.55 - (upgrades.bomb - 1)*0.08);
-    bombs.push({ x: heli.x, y: heli.y + 18, vx: heli.vx * 0.4, vy: heli.vy * 0.2 + 40 });
-    beep(180, 0.14, 'sawtooth', 0.04);
-  }
-
-  function explode(x, y) {
-    const radius = 58 + (upgrades.bomb - 1) * 20;
-    beep(90, 0.28, 'sawtooth', 0.09);
-    for (let i = 0; i < 20; i++) {
-      const a = Math.random()*Math.PI*2, sp = 40 + Math.random()*140;
-      particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 40, life: 0.45 + Math.random()*0.25, color: Math.random() < 0.5 ? '#f97316' : '#facc15' });
-    }
-    zombies = zombies.filter(z => Math.hypot(z.x - x, GROUND_Y() - 12 - y) > radius);
-  }
-
-  function openShop() {
-    state = 'shop';
-    heli.fuel = heli.maxFuel;
-    heli.hp = 100;
-    if (heli.onboard > 0) {
-      credits += heli.onboard;
-      rescuedTotal += heli.onboard;
-      heli.onboard = 0;
-      beep(520, 0.18, 'triangle', 0.07);
-    }
-    if (survivors.length === 0) {
-      wave++;
-      spawnWave();
-    }
-    refreshShopUI();
-    document.getElementById('shop-modal').style.display = 'flex';
-  }
-
-  function refreshShopUI() {
-    const costs = {
-      fuel: 1 + upgrades.fuel,
-      cap: 2 + upgrades.cap,
-      eng: 1 + upgrades.eng,
-      bomb: 2 + upgrades.bomb
-    };
-    document.getElementById('shop-credits').textContent = credits;
-    document.getElementById('lvl-fuel').textContent = upgrades.fuel;
-    document.getElementById('lvl-cap').textContent = upgrades.cap;
-    document.getElementById('lvl-eng').textContent = upgrades.eng;
-    document.getElementById('lvl-bomb').textContent = upgrades.bomb;
-    for (const k of ['fuel','cap','eng','bomb']) {
-      const btn = document.getElementById('buy-' + k);
-      btn.textContent = `Upgrade (${costs[k]})`;
-      btn.disabled = credits < costs[k];
-      btn.onclick = () => {
-        if (credits >= costs[k]) {
-          credits -= costs[k];
-          upgrades[k]++;
-          applyUpgrades();
-          heli.fuel = heli.maxFuel;
-          beep(640, 0.12, 'triangle', 0.06);
-          refreshShopUI();
-        }
-      };
-    }
-  }
-
-  document.getElementById('start-btn').onclick = startGame;
-  document.getElementById('resume-btn').onclick = () => {
-    document.getElementById('shop-modal').style.display = 'none';
-    heli.y = GROUND_Y() - 34; heli.vy = -120;
-    hoverEnabled = true;
-    hoverTargetY = heli.y;
-    updateHoverButton();
-    state = 'playing';
-  };
-
+  function inputAxis(positive,negative) { return Number(Boolean(keys[positive]||touch[positive]))-Number(Boolean(keys[negative]||touch[negative])); }
   function update(dt) {
-    if (state !== 'playing') return;
-    rotorAngle += dt * 32;
-    if (bombCooldown > 0) bombCooldown -= dt;
-
-    const accel = 260 + (upgrades.eng - 1) * 55;
-    const horizontalInput = Math.max(-1, Math.min(1,
-      ((keys['ArrowRight'] || keys['KeyD'] || touchKeys['ArrowRight']) ? 1 : 0) - ((keys['ArrowLeft'] || keys['KeyA'] || touchKeys['ArrowLeft']) ? 1 : 0)));
-    const verticalInput = Math.max(-1, Math.min(1,
-      ((keys['ArrowDown'] || keys['KeyS'] || touchKeys['ArrowDown']) ? 1 : 0) - ((keys['ArrowUp'] || keys['KeyW'] || touchKeys['ArrowUp']) ? 1 : 0)));
-    const thrusting = Math.abs(horizontalInput) > 0.08 || Math.abs(verticalInput) > 0.08;
-    heli.vx += horizontalInput * accel * dt;
-    heli.vx *= Math.pow(0.28, dt);
-
-    if (heli.fuel > 0 && hoverEnabled) {
-      if (Math.abs(verticalInput) > 0.08) {
-        const landingY = GROUND_Y() - (buildings.find(b => heli.x > b.x + 36 && heli.x < b.x + b.w - 36)?.h || 0) - 20;
-        hoverTargetY = Math.max(36, Math.min(landingY, hoverTargetY + verticalInput * 150 * dt));
-      }
-      const desiredVy = Math.max(-100, Math.min(100, (hoverTargetY - heli.y) * 3));
-      heli.vy += (desiredVy - heli.vy) * Math.min(1, dt * 6);
+    if(state!=='playing') return;
+    dt=Math.min(dt,.035); rotor+=dt*34; bombTimer=Math.max(0,bombTimer-dt);
+    const horizontal=inputAxis('right','left');
+    const vertical=inputAxis('up','down');
+    const thrust=Math.abs(horizontal)+Math.abs(vertical)>.05;
+    const accel=12+(levels.eng-1)*2.5;
+    heli.vx+=horizontal*accel*dt; heli.vx*=Math.pow(.16,dt);
+    if(hover && heli.fuel>0) {
+      if(vertical) hoverTarget=clamp(hoverTarget+vertical*9*dt,2.1,47);
+      heli.vy+=(clamp((hoverTarget-heli.y)*2.5,-12,12)-heli.vy)*Math.min(1,dt*3.8);
     } else {
-      heli.vy += 200 * dt;
-      heli.vy += verticalInput * (accel + 220) * dt;
-      heli.vy *= Math.pow(0.55, dt);
+      heli.vy+=(-3.8+vertical*10)*dt; heli.vy*=Math.pow(.62,dt);
     }
-
-    if (heli.fuel > 0) {
-      heli.fuel = Math.max(0, heli.fuel - (hoverEnabled ? (thrusting ? 0.8 : 0.35) : (thrusting ? 0.7 : 0.2)) * dt);
-    } else {
-      heli.vy += 260 * dt;
+    if(heli.fuel>0) heli.fuel=Math.max(0,heli.fuel-(.12+(thrust?.16:0)+(hover?.12:0))*dt);
+    else heli.vy-=5*dt;
+    heli.x=clamp(heli.x+heli.vx*dt,WORLD_MIN,WORLD_MAX);
+    heli.y+=heli.vy*dt; heli.tilt=clamp(-heli.vx*.035,-.32,.32);
+    if(heli.y<1.6) {
+      if(heli.vy < -8) heli.hp-=Math.min(20,Math.abs(heli.vy)*.8);
+      heli.y=1.6;heli.vy=0;
     }
+    if(heli.y>52){heli.y=52;heli.vy=0;}
+    if(hover && Math.abs(heli.y-hoverTarget)<.08 && Math.abs(heli.vy)<.4){heli.y=hoverTarget;heli.vy=0;}
 
-    const previousX = heli.x, previousY = heli.y;
-    heli.x += heli.vx * dt;
-    heli.y += heli.vy * dt;
-    if (hoverEnabled && Math.abs(hoverTargetY - heli.y) < 1.5 && Math.abs(heli.vy) < 12) {
-      heli.y = hoverTargetY;
-      heli.vy = 0;
-    }
-    heli.tilt = Math.max(-0.35, Math.min(0.35, heli.vx / 480));
-
-    if (heli.x < 40) { heli.x = 40; heli.vx = 0; }
-    if (heli.x > WORLD_W - 40) { heli.x = WORLD_W - 40; heli.vx = 0; }
-    if (heli.y < 36) { heli.y = 36; heli.vy = 0; }
-
-    const gy = GROUND_Y();
-    for (const b of buildings) {
-      const roofY = gy - b.h;
-      const landingX = heli.x > b.x + 36 && heli.x < b.x + b.w - 36;
-      if (heli.vy > 0 && previousY + 20 <= roofY && heli.y + 20 >= roofY && landingX) {
-        if (heli.vy > 340) heli.hp = Math.max(0, heli.hp - 8);
-        heli.y = roofY - 20;
-        heli.vy = 0;
-        heli.vx *= 0.85;
-        if (hoverEnabled) hoverTargetY = heli.y;
-      }
-      const overlapsWall = heli.y + 16 > roofY && heli.y - 16 < gy;
-      if (overlapsWall && heli.x + 22 > b.x && heli.x - 36 < b.x + b.w) {
-        if (previousX + 22 <= b.x && heli.x + 22 > b.x) {
-          heli.x = b.x - 22;
-          heli.vx = 0;
-        } else if (previousX - 36 >= b.x + b.w && heli.x - 36 < b.x + b.w) {
-          heli.x = b.x + b.w + 36;
-          heli.vx = 0;
-        }
+    for(let i=survivors.length-1;i>=0;i--) {
+      const s=survivors[i];s.phase+=dt*4;
+      if(heli.onboard<1+levels.cap && Math.abs(heli.x-s.x)<4.4 && heli.y<5.2) {
+        heli.onboard++;survivors.splice(i,1);effects.push({x:s.x,y:2,z:s.z,t:.8,color:'#3bd5ef'});
       }
     }
-    if (heli.y >= gy - 20) {
-      if (heli.vy > 340 || Math.abs(heli.vx) > 360) heli.hp = Math.max(0, heli.hp - 8);
-      heli.y = gy - 20; heli.vy = 0; heli.vx *= 0.85;
-      const onBase = heli.x > BASE_X - 20 && heli.x < BASE_X + BASE_W + 20;
-      if (onBase) openShop();
-      else if (heli.fuel <= 0) gameOver('OUT OF FUEL!');
+    for(const z of zombies) {
+      const direction=Math.sign(heli.x-z.x)||Math.sign(z.vx);
+      if(Math.abs(heli.x-z.x)<28) z.vx=direction*(1.7+wave*.1);
+      z.x+=z.vx*dt;
+      if(z.x<WORLD_MIN+10||z.x>WORLD_MAX-10)z.vx*=-1;
+      if(Math.abs(heli.x-z.x)<3.1&&heli.y<6) heli.hp-=11*dt;
     }
-
-    // Survivor pickup
-    for (let i = survivors.length - 1; i >= 0; i--) {
-      const s = survivors[i];
-      s.wavePhase += dt * 6;
-      if (heli.onboard < heli.maxCap && Math.abs(heli.x - s.x) < 42 && heli.y > gy - 75) {
-        heli.onboard++;
-        survivors.splice(i, 1);
-        beep(740, 0.12, 'sine', 0.06);
+    for(let i=bombs.length-1;i>=0;i--) {
+      const b=bombs[i];b.vy-=19*dt;b.y+=b.vy*dt;
+      if(b.y<.5) {
+        effects.push({x:b.x,y:.7,z:b.z,t:1.2,color:'#ff9c42'});
+        for(let j=zombies.length-1;j>=0;j--) if(Math.hypot(zombies[j].x-b.x,zombies[j].z-b.z)<5.5+(levels.bomb-1)*1.8) zombies.splice(j,1);
+        bombs.splice(i,1);
       }
     }
-
-    // Zombies
-    for (const z of zombies) {
-      z.x += z.vx * dt;
-      if (z.x < BASE_X + BASE_W + 60 || z.x > WORLD_W - 50) z.vx *= -1;
-      if (Math.abs(heli.x - z.x) < 28 && heli.y > gy - 40) {
-        heli.hp -= 28 * dt;
-      }
-    }
-
-    // Bombs
-    for (let i = bombs.length - 1; i >= 0; i--) {
-      const b = bombs[i];
-      b.vy += 420 * dt;
-      b.x += b.vx * dt; b.y += b.vy * dt;
-      const bombRoof = buildings.find(building => b.x >= building.x && b.x <= building.x + building.w && b.y >= gy - building.h - 4);
-      if (bombRoof || b.y >= gy - 4) {
-        explode(b.x, bombRoof ? gy - bombRoof.h - 4 : gy - 6);
-        bombs.splice(i, 1);
-      }
-    }
-
-    // Particles
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 180 * dt;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-
-    if (heli.hp <= 0) gameOver('CHOPPER DESTROYED!');
-
-    camX = Math.max(0, Math.min(WORLD_W - W, heli.x - W * 0.38));
-
-    document.getElementById('fuel-fill').style.width = `${(heli.fuel / heli.maxFuel) * 100}%`;
-    document.getElementById('hp-fill').style.width = `${Math.max(0, heli.hp)}%`;
-    document.getElementById('onboard').textContent = `${heli.onboard}/${heli.maxCap}`;
-    document.getElementById('rescued').textContent = rescuedTotal;
-    document.getElementById('credits').textContent = credits;
-    document.getElementById('wave').textContent = wave;
+    for(let i=effects.length-1;i>=0;i--){effects[i].t-=dt;if(effects[i].t<=0)effects.splice(i,1);}
+    const atBase=Math.abs(heli.x-BASE_X)<8&&Math.abs(heli.z-BASE_Z)<9&&heli.y<3.2&&Math.abs(heli.vx)<3.5;
+    if(atBase){openShop();return;}
+    if(heli.fuel<=0&&heli.y<=1.7&&Math.abs(heli.x-BASE_X)>20){gameOver('FUEL EXHAUSTED');return;}
+    if(heli.hp<=0){gameOver('AIRCRAFT LOST');return;}
+    refreshHUD();
   }
-
+  function refreshHUD() {
+    el('fuel-fill').style.width=`${heli.fuel/heli.maxFuel*100}%`;
+    el('fuel-text').textContent=`${Math.ceil(heli.fuel/heli.maxFuel*100)}%`;
+    el('hull-fill').style.width=`${Math.max(0,heli.hp)}%`;el('hull-text').textContent=`${Math.max(0,Math.ceil(heli.hp))}%`;
+    el('rescued').textContent=score;el('credits').textContent=credits;el('wave').textContent=wave;
+    el('onboard').textContent=`${heli.onboard}/${1+levels.cap}`;
+  }
+  function openShop() {
+    state='shop';heli.fuel=heli.maxFuel;heli.hp=100;heli.vx=0;heli.vy=0;heli.y=2.2;hoverTarget=2.2;
+    if(heli.onboard){score+=heli.onboard;credits+=heli.onboard;heli.onboard=0;}
+    el('shop-message').textContent=score?`${score} survivor${score===1?'':'s'} safely evacuated. The aircraft is serviced.`:'Refueled and repaired. Find survivors beyond the base.';
+    if(!survivors.length){wave++;spawnWave();}
+    fillShop();el('shop-modal').style.display='flex';refreshHUD();
+  }
+  function fillShop() {
+    const costs={fuel:levels.fuel+1,cap:levels.cap+2,eng:levels.eng+1,bomb:levels.bomb+2};
+    el('shop-credits').textContent=credits;
+    for(const key of Object.keys(costs)) {
+      el(`lvl-${key}`).textContent=levels[key];
+      const button=el(`buy-${key}`);button.textContent=`UPGRADE · ${costs[key]} CR`;button.disabled=credits<costs[key];
+      button.onclick=()=>{if(credits<costs[key])return;credits-=costs[key];levels[key]++;
+        if(key==='fuel')heli.maxFuel=Math.round(100*Math.pow(1.3,levels.fuel-1));
+        heli.fuel=heli.maxFuel;fillShop();refreshHUD();};
+    }
+  }
   function gameOver(reason) {
-    state = 'gameover';
-    const ov = document.getElementById('overlay');
-    ov.innerHTML = `<h1>${reason}</h1><p>Survivors rescued: <strong>${rescuedTotal}</strong> &bull; Wave reached: <strong>${wave}</strong></p><button id="restart-btn">FLY AGAIN</button>`;
-    ov.style.display = 'flex';
-    document.getElementById('restart-btn').onclick = startGame;
+    state='over';const overlay=el('overlay');
+    overlay.innerHTML=`<div class="card"><p class="eyebrow">MISSION REPORT</p><h1>${reason}</h1><p>Survivors evacuated: <strong>${score}</strong> · Wave reached: <strong>${wave}</strong></p><button class="primary" id="restart-btn">FLY AGAIN</button></div>`;
+    overlay.style.display='flex';el('restart-btn').onclick=freshGame;
   }
-
-  function draw() {
-    // Dusk sky gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.6, '#1e1b4b'); sky.addColorStop(1, '#7c2d12');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-    const gy = GROUND_Y();
-
-    // Buildings
-    ctx.save();
-    for (const b of buildings) {
-      const sx = b.x - camX;
-      if (sx + b.w < 0 || sx > W) continue;
-      ctx.fillStyle = `hsl(${b.hue}, 22%, 14%)`;
-      ctx.fillRect(sx, gy - b.h, b.w, b.h);
-      ctx.fillStyle = `hsl(${b.hue}, 24%, 25%)`;
-      ctx.fillRect(sx, gy - b.h, b.w, 4);
-      ctx.fillStyle = 'rgba(250,204,21,0.16)';
-      for (let wx = sx + 10; wx < sx + b.w - 14; wx += 18) {
-        for (let wy = gy - b.h + 14; wy < gy - 16; wy += 24) {
-          if ((wx + wy) % 3 !== 0) ctx.fillRect(wx, wy, 8, 12);
-        }
-      }
-    }
-    ctx.restore();
-
-    // Ground
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, gy, W, H - gy);
-    ctx.fillStyle = '#334155'; ctx.fillRect(0, gy, W, 6);
-
-    // World space
-    ctx.save();
-    ctx.translate(-camX, 0);
-
-    // Base Helipad
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(BASE_X, gy - 12, BASE_W, 12);
-    ctx.fillStyle = '#facc15'; ctx.fillRect(BASE_X + 10, gy - 12, BASE_W - 20, 4);
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(BASE_X + 10, gy - 54, 42, 42);
-    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('BASE H', BASE_X + 70, gy - 20);
-
-    // Survivors
-    for (const s of survivors) {
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(s.x - 5, gy - 22, 10, 14);
-      ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(s.x, gy - 26, 5, 0, Math.PI*2); ctx.fill();
-      // waving arm
-      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(s.x + 5, gy - 18); ctx.lineTo(s.x + 12, gy - 26 + Math.sin(s.wavePhase)*5); ctx.stroke();
-    }
-
-    // Zombies
-    for (const z of zombies) {
-      ctx.fillStyle = '#22c55e'; ctx.fillRect(z.x - 5, gy - 20, 10, 14);
-      ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(z.x, gy - 24, 5, 0, Math.PI*2); ctx.fill();
-    }
-
-    // Bombs
-    ctx.fillStyle = '#ef4444';
-    for (const b of bombs) {
-      ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI*2); ctx.fill();
-    }
-
-    // Helicopter
-    ctx.save();
-    ctx.translate(heli.x, heli.y);
-    ctx.rotate(heli.tilt);
-    // tail
-    ctx.fillStyle = '#64748b'; ctx.fillRect(-34, -4, 24, 6);
-    ctx.fillRect(-36, -12, 4, 14);
-    // skids
-    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-14, 16); ctx.lineTo(18, 16); ctx.moveTo(-8, 10); ctx.lineTo(-8, 16); ctx.moveTo(10, 10); ctx.lineTo(10, 16); ctx.stroke();
-    // body
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath(); ctx.roundRect(-16, -10, 38, 22, 8); ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath(); ctx.roundRect(4, -7, 15, 11, 4); ctx.fill();
-    // top rotor
-    const rw = 26 + Math.sin(rotorAngle) * 18;
-    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, -10); ctx.moveTo(-rw, -14); ctx.lineTo(rw, -14); ctx.stroke();
-    ctx.restore();
-
-    // Particles
-    for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-
-    // Mini-radar
-    const rw2 = Math.min(220, Math.max(1, W - 24));
-    const rx = (W - rw2) / 2, ry = Math.max(0, H - 30);
-    ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(rx, ry, rw2, 16);
-    ctx.fillStyle = '#facc15'; ctx.fillRect(rx + (BASE_X/WORLD_W)*rw2, ry, 10, 16);
-    ctx.fillStyle = '#38bdf8';
-    for (const s of survivors) ctx.fillRect(rx + (s.x/WORLD_W)*rw2, ry + 3, 3, 10);
-    ctx.fillStyle = '#22c55e';
-    for (const z of zombies) ctx.fillRect(rx + (z.x/WORLD_W)*rw2, ry + 8, 2, 6);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(rx + (heli.x/WORLD_W)*rw2 - 2, ry + 1, 4, 14);
+  function dropFlare() {
+    if(state!=='playing'||bombTimer>0)return;
+    bombTimer=Math.max(.35,1.15-(levels.bomb-1)*.14);
+    bombs.push({x:heli.x,y:heli.y-1,z:heli.z+1.5,vy:-1});
   }
-
-  let last = performance.now();
-  function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    update(dt); draw();
-    requestAnimationFrame(loop);
+  function toggleHover() {
+    hover=!hover;if(hover)hoverTarget=heli.y;
+    el('hover-btn').textContent=`HOLD: ${hover?'ON':'OFF'}`;
+    el('hover-btn').setAttribute('aria-pressed',String(hover));
   }
-  requestAnimationFrame(loop);
+  function createDynamic() {
+    const out=[];
+    for(const s of survivors) {
+      cube(out,s.x,1.05,s.z,.8,1.3,.65,'#197ba4');sphere(out,s.x,1.95,s.z,.34,.34,.34,'#d6aa83',6,8);
+      cube(out,s.x+.48,1.4,s.z,.18,.65,.2,'#e4b98e');
+    }
+    for(const z of zombies) {
+      const stride=Math.sin(rotor+z.x)*.18;
+      cube(out,z.x,1.05,z.z,.9,1.35,.62,'#596f50');
+      sphere(out,z.x,1.98,z.z,.39,.39,.37,'#85945f',6,8);
+      cube(out,z.x-.28,.34+stride,z.z,.28,.7,.3,'#343c37');
+      cube(out,z.x+.28,.34-stride,z.z,.28,.7,.3,'#343c37');
+      cube(out,z.x+.65,1.48,z.z,.78,.2,.22,'#70885c');
+      cube(out,z.x-.55,1.39,z.z,.55,.18,.22,'#758963');
+      sphere(out,z.x-.14,2.04,z.z+.31,.055,.06,.045,'#d8664e',4,5);
+      sphere(out,z.x+.14,2.04,z.z+.31,.055,.06,.045,'#d8664e',4,5);
+    }
+    for(const b of bombs) sphere(out,b.x,b.y,b.z,.36,.48,.36,'#252b2d',6,8);
+    for(const e of effects) sphere(out,e.x,e.y,e.z,1.1*(1.4-e.t),.45*(1.4-e.t),1.1*(1.4-e.t),e.color,6,8);
+    const {x,y,z}=heli;
+    sphere(out,x,y,z,2.6,1.05,1.18,'#d2a728',8,12);
+    sphere(out,x+1.05,y+.22,z+.45,1.08,.68,.76,'#273b43',7,10);
+    cube(out,x-2.7,y-.05,z,.95,.5,.56,'#9b791f');
+    cube(out,x-4.1,y+.03,z,.16,.18,.18,'#c7a33b');
+    cube(out,x-4.3,y+.4,z,.15,.78,.16,'#c7a33b');
+    cube(out,x-.3,y-1.08,z-.58,.16,.14,2.6,'#a8b5b4');
+    cube(out,x+1.1,y-1.08,z-.58,.16,.14,2.6,'#a8b5b4');
+    cube(out,x+.4,y-1.0,z-.58,1.8,.12,.13,'#c4cdca');
+    cube(out,x,y+1.18,z,4.7,.1,.18,'#303a3d');
+    const a=rotor,dx=Math.cos(a)*5.8,dz=Math.sin(a)*5.8;
+    const px=-Math.sin(a)*.19,pz=Math.cos(a)*.19,bladeY=y+1.39;
+    quad(out,[x-dx/2+px,bladeY,z-dz/2+pz],[x+dx/2+px,bladeY,z+dz/2+pz],
+      [x+dx/2-px,bladeY,z+dz/2-pz],[x-dx/2-px,bladeY,z-dz/2-pz],'#c5cecb');
+    cube(out,x-4.25,y+.12,z,1.45,.12,.12,'#d2a728');
+    cube(out,x-4.25,y+.13,z, .14,.75,.13,'#d2a728');
+    return out;
+  }
+  function resize() {
+    const dpr=Math.min(window.devicePixelRatio||1,1.5),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
+  }
+  function render() {
+    resize();gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+    gl.clearColor(.11,.17,.22,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    camera=[heli.x+25,heli.y+17,heli.z-34];
+    const target=[heli.x,heli.y,heli.z+13];
+    const vp=multiply(perspective(Math.PI/3,canvas.width/canvas.height,.1,220),lookAt(camera,target));
+    gl.useProgram(program);gl.uniformMatrix4fv(locations.vp,false,new Float32Array(vp));gl.uniform3fv(locations.camera,new Float32Array(camera));
+    gl.bindBuffer(gl.ARRAY_BUFFER,worldBuffer);
+    const stride=FLOATS_PER_VERTEX*4;
+    gl.enableVertexAttribArray(locations.position);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,stride,0);
+    gl.enableVertexAttribArray(locations.normal);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,stride,12);
+    gl.enableVertexAttribArray(locations.color);gl.vertexAttribPointer(locations.color,3,gl.FLOAT,false,stride,24);
+    gl.drawArrays(gl.TRIANGLES,0,worldCount);
+    draw(createDynamic(),dynamicBuffer,gl.DYNAMIC_DRAW);
+  }
+  function frame(now) {
+    const dt=Math.min(.04,(now-last)/1000);last=now;
+    try { update(dt);render();requestAnimationFrame(frame); }
+    catch(error) { console.error(error);gameOver('3D RENDER ERROR'); }
+  }
+  const keyboardMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+  window.addEventListener('keydown',e=>{
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+    keys[e.code]=true;
+    if(keyboardMap[e.code])keys[keyboardMap[e.code]]=true;
+    if(e.code==='Space'&&!e.repeat)dropFlare();
+    if(e.code==='KeyH'&&!e.repeat)toggleHover();
+  });
+  window.addEventListener('keyup',e=>{keys[e.code]=false;if(keyboardMap[e.code])keys[keyboardMap[e.code]]=false;});
+  window.addEventListener('blur',()=>{for(const key of Object.keys(keys))keys[key]=false;for(const key of Object.keys(touch))touch[key]=false;});
+  for(const [id,key] of [['up-btn','up'],['down-btn','down'],['left-btn','left'],['right-btn','right']]) {
+    const button=el(id),release=e=>{e.preventDefault();touch[key]=false;};
+    button.addEventListener('pointerdown',e=>{e.preventDefault();touch[key]=true;button.setPointerCapture(e.pointerId);});
+    button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',()=>{touch[key]=false;});
+  }
+  el('bomb-btn').addEventListener('pointerdown',e=>{e.preventDefault();dropFlare();});
+  el('hover-btn').addEventListener('click',toggleHover);
+  el('start-btn').onclick=freshGame;
+  el('resume-btn').onclick=()=>{el('shop-modal').style.display='none';state='playing';heli.y=5.5;heli.vy=2;hover=true;hoverTarget=5.5;};
+  buildWorld();requestAnimationFrame(frame);
 })();
 </script>
 </body>
