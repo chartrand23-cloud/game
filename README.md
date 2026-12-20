@@ -1,19 +1,22 @@
 # Zombie Airlift
 
-A 2D side-scrolling helicopter rescue game. Fly over a zombie-overrun city, bomb the undead, rescue survivors, and return them to base before your fuel runs out.
+A self-contained mobile-friendly helicopter rescue game.
 
-## Play in a browser
+## Play
+1. Open `index.html` in a modern browser.
+2. Tap **START RESCUE**.
+3. Use the on-screen directional pad to fly.
+4. Descend near a survivor to pick them up.
+5. Return to the green helipad to deliver survivors and refuel.
+6. Use FLARE to clear nearby zombies. HOLD toggles altitude hold.
 
-Open `index.html` in a modern browser. Use **WASD / arrow keys** to fly and **Space** to drop bombs; touch controls are shown on mobile.
+Keyboard: WASD or arrow keys; Space launches a flare; H toggles altitude hold.
 
-## Android APK
+## Upload to GitHub from a phone
+1. Download and extract `zombie-airlift.zip`.
+2. Open your GitHub repository in your browser.
+3. Choose **Add file** → **Upload files**.
+4. Upload `index.html` (and optionally this README).
+5. Commit the changes.
 
-The Android app wraps the game in a fullscreen, landscape WebView and works offline. The current debug APK is saved at [`dist/zombie-airlift.apk`](dist/zombie-airlift.apk). The APK is rebuilt automatically on pushes to `main` and is also available from the **Build Android APK** workflow's artifacts.
-
-To build locally, install JDK 17, Gradle 8.9, and Android SDK platform 35/build-tools 35.0.0, then run:
-
-```sh
-gradle --no-daemon assembleDebug
-```
-
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+This is a browser game. It can later be wrapped as an Android APK using a WebView-based Android project or a packaging service. No external game libraries are required.
